@@ -19,7 +19,7 @@ jobs:
       - name: Install QEMU and OVMF
         run: bash scripts/ci/install-qemu-ovmf.sh
       - name: kvm after install-qemu-ovmf
-        run: ls -l /dev/kvm; cat /etc/ImageOS 2>/dev/null; echo "$ImageVersion"
+        run: ls -l /dev/kvm; echo "image ${ImageVersion:-unknown}"
       - name: Install the scenarios' other host tools
         run: bash scripts/ci/e2e-opt-in.sh --install-tools
       - name: kvm after install-tools

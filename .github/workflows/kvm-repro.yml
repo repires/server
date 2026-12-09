@@ -1,0 +1,46 @@
+name: kvm repro (fork test, not for upstream)
+on:
+  push:
+    branches: [test/kvm-repro]
+permissions:
+  contents: read
+jobs:
+  repro:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        fix: [without, with]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install QEMU and OVMF
+        run: bash scripts/ci/install-qemu-ovmf.sh
+      - name: kvm after install-qemu-ovmf
+        run: ls -l /dev/kvm; cat /etc/ImageOS 2>/dev/null; echo "$ImageVersion"
+      - name: Install the scenarios' other host tools
+        run: bash scripts/ci/e2e-opt-in.sh --install-tools
+      - name: kvm after install-tools
+        run: ls -l /dev/kvm
+      - name: Keep /dev/kvm usable
+        if: matrix.fix == 'with'
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo udevadm settle
+          ls -l /dev/kvm
+          [ -r /dev/kvm ] && [ -w /dev/kvm ] || { echo "::error::/dev/kvm is not read-writable for $(id -un)"; exit 1; }
+      - name: Survives another udevd restart
+        if: matrix.fix == 'with'
+        run: sudo systemctl restart systemd-udevd && sudo udevadm trigger --name-match=kvm && sudo udevadm settle && ls -l /dev/kvm
+      - name: Start a KVM guest
+        run: |
+          set -euo pipefail
+          timeout 10 qemu-system-x86_64 -machine none,accel=kvm -nographic -nodefaults -monitor none -serial none -S & pid=$!
+          sleep 4
+          if kill -0 "$pid" 2>/dev/null; then echo "KVM guest started"; kill "$pid"; else wait "$pid"; fi

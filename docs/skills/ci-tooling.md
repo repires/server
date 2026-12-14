@@ -177,26 +177,22 @@ version) and the NVIDIA Container Toolkit (Go); the driver sysext adds about
   if any tracked build input (`elements/`, `files/`, `include/`, `patches/`,
   `scripts/`, `tests/fixtures/`, `project.conf`, `Justfile`, `build.yml`) would skip.
   A skipped job reports as passing, so its required check does not hold it.
-- **Key-free build cache in the project CAS.** `cache-warm.yml` runs on pushes
-  to `main` or a main-only dispatch. `sdk-cache` runs `seed shared` on the
-  standard `ubuntu-26.04` runner. Its outputs are certificate-independent;
-  Ruby and systemd are explicit targets so cached Brew does not bypass them.
+- **Key-free build cache in the project CAS.** `cache-warm.yml` runs on `push/main`,
+  a daily `schedule` (`03:30 UTC`, before the `05:30 UTC` nightly build), or a main-only
+  dispatch. `sdk-cache` runs `seed shared` on `ubuntu-26.04` to warm certificate-independent
+  userspace, runtime, Brew, and sysext inputs (`base/base-stack.bst`, FSDK userspace/tools,
+  `homebrew/seed.bst`, `runtimes/podman-runtime.bst`, `runtimes/docker-bin.bst`,
+  `kubeadm/kubeadm-bin.bst`, `oci/k0s-sysext.bst`, `oci/nvidia-container-toolkit-sysext.bst`,
+  plus Ruby and `systemd-base` so cached Brew does not bypass them).
 
-  Then `kernel-cache` runs release/dev variants in parallel with independent
-  failures. Each stages only its committed public module certificate in
-  `files/boot-keys/modules/` and builds the kernel and unsigned ZFS/NVIDIA
-  outputs. The shared seed avoids duplicate compiler work; its failure stays
-  visible but does not suppress either kernel variant. Separate `cache-seed-*`
-  concurrency keeps warming out of the release queue without cancelling
-  legacy `cache-warm-*` runs. Cold image builds may compile concurrently.
+  `kernel-cache` then runs release/dev variants in parallel with independent failures,
+  staging only each variant's public module certificate in `files/boot-keys/modules/`
+  to build the kernel and unsigned ZFS/NVIDIA outputs. Separate `cache-seed-*` concurrency
+  keeps warming out of the release queue without cancelling legacy `cache-warm-*` runs.
 
-  Ordinary `bst build` reuses cached compiler parents instead of forcing
-  reconstruction of bootstrap ancestors. `bst artifact push --deps none`
-  copies every selected output to `cache.projectbluefin.io:11002`, including
-  those pulled from upstream; metadata alone never skips seeding. Dependencies
-  built along the way also push normally. This warms useful outputs, not a
-  complete historical SDK closure: `build --deps all` plus `push --deps all`
-  would reconstruct missing build-only tools just to mirror cached parents.
+  Ordinary `bst build` reuses cached compiler parents, and `bst artifact push --deps run`
+  mirrors every selected output and its runtime dependencies to `cache.projectbluefin.io:11002`
+  (insulating builds from upstream FSDK cache evictions without forcing `build --deps all`).
   The push endpoint takes mTLS: its client certificate is the repository variable
   `CASD_CLIENT_CERT` and its key the `bst-cache` environment secret
   `CASD_CLIENT_KEY`, given to that step only and written to a gitignored `.casd.*/` directory that the script

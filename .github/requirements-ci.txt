@@ -2,7 +2,7 @@
 # exactly (the full set pip resolves) so CI does not change with a PyPI
 # release. Renovate's pip_requirements manager proposes the bumps.
 ast-serialize==0.13.1
-coverage==7.17.5
+coverage==7.18.0
 execnet==2.1.2
 iniconfig==2.3.1
 librt==0.17.0
@@ -14,8 +14,8 @@ pluggy==1.7.0
 pygments==2.21.0
 pytest==9.2.0
 pytest-cov==7.1.0
-pytest-xdist==3.8.0
+pytest-xdist==3.9.0
 pyyaml==6.0.4
-ruff==0.17.6
-types-pyyaml==6.0.12.20261122
+ruff==0.17.7
+types-pyyaml==6.0.12.20261206
 typing-extensions==4.16.0
